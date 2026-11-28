@@ -7,6 +7,42 @@ namespace dotnes.tests;
 
 public class ByteCallExecutionTests(ITestOutputHelper output) : ExecutionTests(output)
 {
+    [Fact]
+    public void PaletteCallDoesNotLeaveConsumedConstantOnSoftwareStack()
+    {
+        var cpu = ExecuteProgram("""
+            State.Frame = peek(0x6010);
+            Screen(5);
+            byte frame = State.Frame;
+            poke(0x6000, frame);
+            test_stop(); while (true) ;
+            static extern void test_stop();
+            static void Screen(byte number)
+            {
+                if (number < 5)
+                {
+                    byte[] tiles = new byte[] { 0x10, 0x11 };
+                    ushort address = NTADR_A(20, 12);
+                    vram_adr(address);
+                    vram_put(tiles[number]);
+                }
+                for (byte i = 0; i < 3; i++)
+                {
+                    byte color = number == 5 ? (byte)0x25 : (byte)0x21;
+                    pal_col(2, color);
+                    PAD trigger = pad_trigger(0);
+                    if ((trigger & PAD.START) != 0) break;
+                    State.Frame++;
+                }
+                poke(0x6001, number);
+            }
+            static class State { public static byte Frame; }
+            """, cpu => cpu.Memory[0x6010] = 255);
+        Assert.Equal(2, cpu.Memory[0x6000]);
+        Assert.Equal(5, cpu.Memory[0x6001]);
+        Assert.Equal(Cpu6502.SoftwareStackTop, cpu.SoftwareStackPointer);
+    }
+
     [Theory]
     [InlineData(0, 0)]
     [InlineData(4, 3)]

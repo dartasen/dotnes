@@ -346,6 +346,13 @@ static class ArrayOperandLowering
                 // IL2NESWriter.EmitMultiVramBufferCall reloads each argument from a simple source.
                 SelectInputs(i);
             }
+            else if (instruction.OpCode == ILOpCode.Call && instruction.String == nameof(NES.NESLib.vram_read) &&
+                inputs.Length == 2 && inputs[0] >= 0 && storage.GetStorage(instructions, inputs[0]) == ArrayStorage.Ram)
+            {
+                // The RAM call emitter reconstructs pointer and size. Snapshot
+                // them after evaluation so reconstruction cannot erase effects.
+                SelectInputs(i);
+            }
 
             if (instruction.OpCode is ILOpCode.Ldelem_u1 or ILOpCode.Stelem_i1 or ILOpCode.Ldelema &&
                 inputs.Length >= 2 && inputs[0] >= 0 &&

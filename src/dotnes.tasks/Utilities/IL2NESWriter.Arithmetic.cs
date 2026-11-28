@@ -43,7 +43,9 @@ partial class IL2NESWriter
                 && lastInstr.Operand is AbsoluteOperand idxOp)
             {
                 bool hasPriorCompareValue = false;
-                if (block.Count >= 3)
+                bool comparesConstant = Instructions is not null && Index > 0
+                    && Instructions[Index - 1].GetLdcValue() is not null;
+                if (!comparesConstant && block.Count >= 3)
                 {
                     var beforeLdx = block[block.Count - 3];
                     hasPriorCompareValue = beforeLdx.Opcode == Opcode.LDA
