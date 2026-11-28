@@ -74,7 +74,9 @@ partial class IL2NESWriter
 
         // Storing a local clobbers A/X
         _firstAndAfterPadPoll = false;
-        bool valueIsWord = _ushortInAX;
+        bool valueIsWord = _ushortInAX || Instructions is not null && Index > 0
+            && Instructions[Index - 1].OpCode == ILOpCode.Call
+            && Instructions[Index - 1].String is nameof(NTADR_A) or nameof(NTADR_B) or nameof(NTADR_C) or nameof(NTADR_D);
         if (local.IsWord && !valueIsWord && _numericValues != null
             && _numericValues.Inputs[Index].Length == 1
             && SignedNumericType(NumericType(_numericValues.Inputs[Index][0])))

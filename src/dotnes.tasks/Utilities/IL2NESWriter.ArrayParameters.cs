@@ -242,6 +242,57 @@ partial class IL2NESWriter
         return true;
     }
 
+    bool TryEmitRamVramCall(string method)
+    {
+        if (method is not (nameof(NESLib.vram_read) or nameof(NESLib.set_vram_update)) || Instructions is null)
+            return false;
+        _byteCallValues ??= new ILValueAnalysis(Instructions, _reflectionCache);
+        var inputs = _byteCallValues.Inputs[Index];
+        if (inputs.Length == 0 || inputs[0] < 0)
+            return false;
+        var source = Instructions[inputs[0]];
+        var array = TryResolveArrayLocal(source);
+        if (array?.Address is null || array.ArraySize == 0 || array.LabelName is not null)
+            return false;
+
+        RemoveArrayArgumentLoads(source.Offset);
+        EmitArrayAddress(source);
+        if (method == nameof(NESLib.vram_read))
+        {
+            EmitJSR("pushax");
+            UsedMethods?.Add("pushax");
+            _argStackAdjust += 2;
+            int sizeProducer = inputs[1];
+            while (sizeProducer >= 0 && Instructions[sizeProducer].OpCode is ILOpCode.Conv_u4 or ILOpCode.Conv_u2)
+                sizeProducer = _byteCallValues.Inputs[sizeProducer][0];
+            if (sizeProducer < 0)
+                throw new TranspileException("vram_read size must be materialized before the call.", MethodName);
+            var size = Instructions[sizeProducer];
+            if (size.GetLdcValue() is int count && count is > 0 and <= ushort.MaxValue)
+            {
+                Emit(Opcode.LDA, AddressMode.Immediate, (byte)count);
+                Emit(Opcode.LDX, AddressMode.Immediate, (byte)(count >> 8));
+            }
+            else if (size.GetLdlocIndex() is int localIndex && Locals[localIndex].Address is int address)
+            {
+                Emit(Opcode.LDA, AddressMode.Absolute, checked((ushort)address));
+                if (Locals[localIndex].IsWord)
+                    Emit(Opcode.LDX, AddressMode.Absolute, checked((ushort)(address + 1)));
+                else
+                    Emit(Opcode.LDX, AddressMode.Immediate, 0);
+            }
+            else
+                throw new TranspileException("vram_read size must be a positive constant or a byte/word local.", MethodName);
+            _argStackAdjust -= 2;
+        }
+        EmitJSR(method);
+        _lastByteArrayLabel = null;
+        _lastByteArraySize = 0;
+        _needsByteArrayLoadInCall = false;
+        _immediateInA = null;
+        return true;
+    }
+
     bool TryStoreArrayAlias(ILInstruction instruction)
     {
         int? destination = instruction.GetStlocIndex();

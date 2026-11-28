@@ -10,6 +10,7 @@
   <Project Path="bankswitch/bankswitch.csproj" />
   <Project Path="battery/battery.csproj" />
   <Project Path="bigsprites/bigsprites.csproj" />
+  <Project Path="chasegam/chasegam.csproj" />
   <Project Path="climber/climber.csproj" />
   <Project Path="conio/conio.csproj" />
   <Project Path="fade/fade.csproj" />

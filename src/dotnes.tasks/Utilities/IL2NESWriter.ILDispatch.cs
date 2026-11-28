@@ -3354,7 +3354,7 @@ partial class IL2NESWriter
                         // arguments only load A (dotnes#642). Decide before the array
                         // handling below consumes the markers used by the fallback.
                         var lastArgWidening = GetLastWordArgumentWidening(operand);
-                        if (TryEmitArrayParameterCall(operand))
+                        if (TryEmitRamVramCall(operand) || TryEmitArrayParameterCall(operand))
                             break;
                         // Handle byte array locals loaded via ldloc (pushax pattern).
                         // Fastcall functions (pal_bg, pal_spr, pal_all, vram_unrle) expect
@@ -3432,6 +3432,9 @@ partial class IL2NESWriter
                             Stack.Pop();
                     }
                 }
+                if (Stack.Count == 0
+                    || _numericValues is not null && _numericValues.Outputs[Index].Length == 0)
+                    _savedConstantViaPusha = false;
                 // Skip post-call tracking for BCL methods (not in ReflectionCache)
                 if (argsAlreadyPopped && operand.Contains('.'))
                 {
